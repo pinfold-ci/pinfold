@@ -96,3 +96,15 @@ jobs:
           cache: false
       - run: go test ./internal/spec -run '^$' -fuzz FuzzLoadDecode -fuzztime 30s
       - run: go test ./internal/emit -run '^$' -fuzz FuzzRoundTrip -fuzztime 30s
+      # A failing input is written under testdata/fuzz on the runner only;
+      # keep it so the failure can be reproduced and added as a regression test.
+      - name: upload failing fuzz inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: |
+            internal/spec/testdata/fuzz
+            internal/emit/testdata/fuzz
+          if-no-files-found: ignore
+          retention-days: 14
