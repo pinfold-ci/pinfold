@@ -124,3 +124,44 @@ func dump(n *yaml.Node) string {
 	walk(n, 0)
 	return b.String()
 }
+
+// yaml.v3 moves the end of the stream to the next line when the input
+// doesn't end in a newline, and gives an empty node at the end of the input
+// that position. CI fuzzing found "workflows:\n ?" reporting a missing key
+// on line 3 of a two-line file.
+func TestPositionsStayInsideTheInput(t *testing.T) {
+	tests := []struct {
+		src  string
+		want string // position of the empty value, "line:col"
+	}{
+		{"workflows:\n ?", "2:3"},
+		{"workflows:\n ? ", "2:4"},
+		{"a:\n  b:\n    ?", "3:6"},
+		{"a:\n ?\n", "2:3"},
+		{"é:\n ?", "2:3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.src, func(t *testing.T) {
+			root, diags := Load("t.yml", []byte(tt.src))
+			if root == nil {
+				t.Fatal(codesOf(diags))
+			}
+			lines := strings.Count(tt.src, "\n") + 1
+			var last *yaml.Node
+			var walk func(*yaml.Node)
+			walk = func(n *yaml.Node) {
+				if n.Line < 1 || n.Line > lines {
+					t.Errorf("node %q at %d:%d, outside the input (%d lines)", n.Value, n.Line, n.Column, lines)
+				}
+				last = n
+				for _, c := range n.Content {
+					walk(c)
+				}
+			}
+			walk(root)
+			if got := fmt.Sprintf("%d:%d", last.Line, last.Column); got != tt.want {
+				t.Errorf("empty value at %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
