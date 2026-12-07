@@ -74,6 +74,7 @@ func Load(file string, src []byte) (*yaml.Node, diag.List) {
 		if err != nil {
 			return nil, diag.List{syntaxError(file, err)}
 		}
+		clampToEnd(&doc, src)
 		docs = append(docs, &doc)
 	}
 	if len(docs) == 0 || len(docs[0].Content) == 0 || isEmptyNull(docs[0].Content[0]) {
@@ -107,6 +108,27 @@ func Normalize(src []byte) []byte {
 	src = bytes.TrimPrefix(src, []byte("\ufeff"))
 	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
 	return bytes.ReplaceAll(src, []byte("\r"), []byte("\n")) // YAML treats a lone CR as a line break too
+}
+
+// clampToEnd moves positions past the end of src back to its end. When the
+// input doesn't end in a newline, yaml.v3 puts the end of the stream on the
+// next line, and an empty node at the end of the input (such as the value
+// of a bare "?" key) gets that position: CI fuzzing found a diagnostic on
+// line 3 of a two-line file. src must already be normalized.
+func clampToEnd(n *yaml.Node, src []byte) {
+	lastLine := bytes.Count(src, []byte("\n")) + 1
+	tail := src[bytes.LastIndexByte(src, '\n')+1:]
+	endCol := utf8.RuneCount(tail) + 1
+	var walk func(*yaml.Node)
+	walk = func(n *yaml.Node) {
+		if n.Line > lastLine || (n.Line == lastLine && n.Column > endCol) {
+			n.Line, n.Column = lastLine, endCol
+		}
+		for _, c := range n.Content {
+			walk(c)
+		}
+	}
+	walk(n)
 }
 
 var lineRE = regexp.MustCompile(`^yaml: line (\d+): (.*)$`)
