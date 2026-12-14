@@ -29,6 +29,8 @@ var catalogue = map[string]Entry{
 	"PF131": {Severity: diag.Error, Title: "Output not declared, or from a job that isn't a dependency"},
 	"PF130": {Severity: diag.Error, Title: "Invalid permission"},
 	"PF201": {Severity: diag.Error, Title: "`${{` isn't allowed in the spec"},
+	"PF500": {Severity: diag.Error, Title: "Invalid lock file"},
+	"PF501": {Severity: diag.Error, Title: "Unsupported lock version"},
 	"PF901": {Severity: diag.Error, Title: "Internal error: workflow permissions aren't empty"},
 	"PF902": {Severity: diag.Error, Title: "Internal error: job permissions don't match"},
 	"PF903": {Severity: diag.Error, Title: "Internal error: unsafe checkout in generated output"},
